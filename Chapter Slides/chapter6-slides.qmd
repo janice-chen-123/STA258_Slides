@@ -250,7 +250,7 @@ test_dropdown <- function() {
   tl <- function(dist, tail) {
     nm   <- switch(dist, z = "Z", t = "t", chisq = "Chi-square", F = "F")
     side <- switch(tail, left = "Left-tailed", right = "Right-tailed", both = "Two-tailed")
-    paste0(side, " ", nm, " test — drag the dotted line")
+    paste0(side, " ", nm, " test: drag the dotted line")
   }
   titles <- list()
   for (d in names(dists))
@@ -320,6 +320,8 @@ test_dropdown <- function() {
     var fmtp = function(v){ return Math.max(0, Math.min(1, v)).toFixed(4); };
 
     var state = {d:'t', t:'right', b:[1.3]};
+    // which boundary the user last set (two-tailed chi-square / F only)
+    var lastIdx = 0;
     var setDefaults = function(){
       var i = data.inits[state.d][state.t];
       state.b = Array.isArray(i) ? i.slice() : [i];
@@ -341,7 +343,6 @@ test_dropdown <- function() {
         var lab = 'test statistic';
         if (dd.symmetric){
           if (state.t === 'both') lab = (i === 0 ? '−|test statistic|' : '|test statistic|');
-          else if (state.t === 'left') lab = '−|test statistic|';
         }
         return {x:v, y:0, xref:'x', yref:'y', text:lab, showarrow:false,
                 yanchor:'top', yshift:-20, font:{size:12, color:'#b26a00'},
@@ -388,7 +389,8 @@ test_dropdown <- function() {
                              'xaxis.range': data.ranges[state.d],
                              shapes: shps, annotations: anns});
       }
-      var inputVal = (state.t === 'both' && dd.symmetric) ? Math.abs(state.b[1]) : state.b[0];
+      var inputVal = (state.t !== 'both') ? state.b[0]
+                   : (dd.symmetric ? Math.abs(state.b[1]) : state.b[lastIdx]);
       statInput.value = inputVal.toFixed(2);
       var ri = data.ranges[state.d];
       statInput.min = ri[0].toFixed(2);
@@ -455,6 +457,7 @@ test_dropdown <- function() {
         if (m){ moved = +m[1]; nx = +ev[k]; }
       });
       if (moved === null || isNaN(nx)) return;
+      lastIdx = moved;
       if (live){
         pending = {moved: moved, nx: nx};
         if (rafId === null) rafId = window.requestAnimationFrame(flush);
@@ -470,12 +473,18 @@ test_dropdown <- function() {
     el.on('plotly_relayouting', function(ev){ handleMove(ev, true); });
     el.on('plotly_relayout',    function(ev){ handleMove(ev, false); });
 
-    var onpick = function(){ state.d = dsel.sel.value; state.t = tsel.sel.value; setDefaults(); redraw(); };
+    var onpick = function(){ state.d = dsel.sel.value; state.t = tsel.sel.value; lastIdx = 0; setDefaults(); redraw(); };
     dsel.sel.addEventListener('change', onpick);
     tsel.sel.addEventListener('change', onpick);
     statInput.addEventListener('change', function(){
       var nx = parseFloat(statInput.value);
-      if (!isNaN(nx)){ applyMove(0, nx); redraw(false, 0); }
+      if (isNaN(nx)) return;
+      // Two-tailed chi-square / F: a value above the median sets the upper
+      // boundary, a value below it sets the lower one.
+      var idx = 0, dn = data.dists[state.d];
+      if (state.t === 'both' && !dn.symmetric && nx >= invinterp(dn.cdf, dn.x, 0.5)) idx = 1;
+      lastIdx = idx;
+      applyMove(idx, nx); redraw(false, idx);
     });
     setDefaults(); redraw();
   }
@@ -1314,7 +1323,7 @@ For a one-sided test, calculations use the boundary value $\theta=\theta_0$. Thi
 
 ::: {.col}
 ::: {.thinkbox}
-Use the **two dropdowns** at the top-right of the plot: first pick the **type of test** ($Z$, $t$, $\chi^2$, or $F$), then pick the **alternative** (left-tailed, right-tailed, or two-tailed). Then **drag the dotted line** to move the observed test statistic — the shaded area and the p-value label below the plot update as you drag (for two-tailed $Z$ and $t$, the two boundaries move together).
+Use the **two dropdowns** at the top-right of the plot: first pick the **type of test** ($Z$, $t$, $\chi^2$, or $F$), then pick the **alternative** (left-tailed, right-tailed, or two-tailed). Then **drag the dotted line**, or type a value in the **Test statistic** box, to move the observed test statistic. The shaded area and the p-value label below the plot update as you go (for two-tailed $Z$ and $t$, the two boundaries move together).
 :::
 :::
 ::::
@@ -2238,10 +2247,7 @@ Let $\mu_1$ be the active-recall mean and $\mu_2$ the rereading mean. Test $H_0:
 $$H_0:\mu_1-\mu_2=0 \qquad H_a:\mu_1-\mu_2>0 \quad (\alpha=0.05)$$
 
 <span class="label">Test statistic (no pooling)</span>
-$$\begin{aligned}
-t^* &= \frac{\bar{x}_1-\bar{x}_2}{\sqrt{s_1^2/n_1+s_2^2/n_2}} \\[2pt]
-    &= \frac{86.92-84.60}{\sqrt{2.392^2/12+1.506^2/10}} = 2.76
-\end{aligned}$$
+$$\small t^*=\frac{\bar{x}_1-\bar{x}_2}{\sqrt{s_1^2/n_1+s_2^2/n_2}}=\frac{86.92-84.60}{\sqrt{2.392^2/12+1.506^2/10}}=2.76$$
 
 <span class="label">p-value</span>
 $$\text{p-value}=P(T_\nu\ge 2.76)=0.0062,\qquad \nu\approx 18.8$$
