@@ -1033,7 +1033,7 @@ steps_plot
 
 - 4
 - 8
-- [10]{.correct data-explanation="$n$ is the sample size — the number of observations. There are 10 points, so $n = 10$."}
+- [10]{.correct data-explanation="$n$ is the sample size, the number of observations. There are 10 points, so $n = 10$."}
 - 12
 
 ---
