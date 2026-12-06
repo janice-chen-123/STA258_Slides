@@ -240,6 +240,9 @@ window.RevealQuiz = function () {
                 let explanation = null;
                 if (hasExplanation) {
                   explanation = selectedOption.querySelector('span').getAttribute('data-explanation');
+                  // MathJax on these slides only reads \( \) as inline math, so
+                  // convert the $...$ used in the explanations before typesetting.
+                  explanation = explanation.replace(/\$([^$]+)\$/g, '\\($1\\)');
                 }
                 if (isCorrect) {
                   selectedOption.classList.add('correct');
